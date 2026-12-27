@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: true
+  poem: false
+  path_filters:
+    - "!.build/**"
+    - "!.swiftpm/**"
+    - "!**/Package.resolved"
+    - "!**/xcuserdata/**"
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+    ignore_title_keywords:
+      - "chore(release)"
+    ignore_usernames:
+      - "renovate[bot]"
+  path_instructions:
+    - path: "Sources/JetsamGuardCore/**"
+      instructions: >-
+        Enforce zero external or platform-specific dependencies (import Foundation only)
+        and Swift 6 Strict Concurrency safety. Verify the 5 survivability invariants:
+        immediate escalation with hysteresis cooldown, active lease protection with
+        unload-before-clearCache, thermal/background governance, strictOnDevice/offline
+        privacy boundaries, and backward-compatible public APIs (Open Enum structs for
+        extensible reasons).
+    - path: "Sources/JetsamGuardAdapters/**"
+      instructions: >-
+        Verify conditional compilation guards (#if canImport(...)) so iOS 17+ and macOS 14+
+        builds never break, safe integer clamping on MLX/Darwin bridges, and Swift 6
+        concurrency safety.
+    - path: "Tests/**"
+      instructions: >-
+        Verify Apple Swift Testing (@Suite, @Test, #expect) usage without @Test(.disabled())
+        and check that edge cases (reentrancy, hysteresis, privacy, idempotent releaseLease)
+        are tested directly.
+chat:
+  auto_reply: true

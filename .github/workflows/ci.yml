@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: CLI Smoke Check
+        run: |
+          swift run jetsam-guard-cli doctor --json
+          swift run jetsam-guard-cli simulate --scenario multi-model-20 --json
+          swift run jetsam-guard-cli simulate --scenario jetsam --json
+          swift run jetsam-guard-cli simulate --scenario thermal-spike --json
+          swift run jetsam-guard-cli simulate --scenario token-overflow --json
