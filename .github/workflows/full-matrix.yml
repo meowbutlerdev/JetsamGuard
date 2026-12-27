@@ -1,0 +1,160 @@
+name: Full Matrix
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux-matrix:
+    name: Linux Core (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: swift-6.0
+            name: Swift 6.0
+            image: swift:6.0-noble
+          - id: swift-6.3
+            name: Swift 6.3
+            image: swift:6.3-noble
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Compute Swift toolchain hash
+        id: toolchain
+        run: |
+          swift --version
+          HASH=$(swift --version | sha256sum | awk '{print $1}')
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore SwiftPM cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build
+            ~/.cache/org.swift.swiftpm
+          key: spm-ubuntu-24.04-${{ matrix.id }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            spm-ubuntu-24.04-${{ matrix.id }}-${{ steps.toolchain.outputs.hash }}-
+            spm-ubuntu-24.04-${{ matrix.id }}-
+
+      - name: Build JetsamGuardCore (Linux)
+        run: swift build --target JetsamGuardCore --disable-index-store
+
+      - name: Save SwiftPM cache
+        if: steps.cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build
+            ~/.cache/org.swift.swiftpm
+          key: ${{ steps.cache-restore.outputs.cache-primary-key }}
+
+  apple-matrix:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS 15 / Xcode 16.4
+            runner: macos-15
+            xcode: '16.4'
+            developer_dir: /Applications/Xcode_16.4.app/Contents/Developer
+          - name: macOS 26 / Xcode 26.6
+            runner: macos-26
+            xcode: '26.6'
+            developer_dir: /Applications/Xcode_26.6.app/Contents/Developer
+          - name: Xcode 27 / Xcode 27.2
+            runner: xcode-27
+            xcode: '27.2'
+            developer_dir: /Applications/Xcode_27.2.app/Contents/Developer
+    env:
+      DEVELOPER_DIR: ${{ matrix.developer_dir }}
+
+    steps:
+      - name: Verify Xcode toolchain
+        run: |
+          test -d "$DEVELOPER_DIR" || { echo "Missing DEVELOPER_DIR: $DEVELOPER_DIR" >&2; exit 1; }
+          xcodebuild -version
+          swift --version
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Compute Swift toolchain hash
+        id: toolchain
+        run: |
+          HASH=$(swift --version | shasum -a 256 | awk '{print $1}')
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore SwiftPM cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm-${{ matrix.runner }}-xcode-${{ matrix.xcode }}-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            spm-${{ matrix.runner }}-xcode-${{ matrix.xcode }}-${{ steps.toolchain.outputs.hash }}-
+            spm-${{ matrix.runner }}-xcode-${{ matrix.xcode }}-
+
+      - name: Build package and tests (macOS)
+        run: swift build --build-tests --disable-index-store
+
+      - name: Save SwiftPM cache
+        if: steps.cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ steps.cache-restore.outputs.cache-primary-key }}
+
+      - name: Run tests (macOS)
+        run: swift test --skip-build --parallel
+
+      - name: CLI Smoke Check
+        run: |
+          swift run --skip-build jetsam-guard-cli doctor --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario multi-model-20 --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario jetsam --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario thermal-spike --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario token-overflow --json
+
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild build-for-testing \
+            -scheme JetsamGuardAdapters \
+            -destination 'generic/platform=iOS Simulator' \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipMacroValidation \
+            -skipPackagePluginValidation

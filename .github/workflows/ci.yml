@@ -4,38 +4,133 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
-  verify:
-    runs-on: macos-15
+  linux-core:
+    name: Linux Core Build (Swift 6.0)
+    runs-on: ubuntu-24.04
+    container:
+      image: swift:6.0-noble
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Show Swift version
-        run: swift --version
+      - name: Compute Swift toolchain hash
+        id: toolchain
+        run: |
+          swift --version
+          HASH=$(swift --version | sha256sum | awk '{print $1}')
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
 
-      - name: Build
-        run: swift build
+      - name: Restore SwiftPM cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build
+            ~/.cache/org.swift.swiftpm
+          key: spm-ubuntu-24.04-swift-6.0-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            spm-ubuntu-24.04-swift-6.0-${{ steps.toolchain.outputs.hash }}-
+            spm-ubuntu-24.04-swift-6.0-
 
-      - name: Test
-        run: swift test
+      - name: Build JetsamGuardCore (Linux)
+        run: swift build --target JetsamGuardCore --disable-index-store
+
+      - name: Save SwiftPM cache
+        if: steps.cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build
+            ~/.cache/org.swift.swiftpm
+          key: ${{ steps.cache-restore.outputs.cache-primary-key }}
+
+  macos-smoke:
+    name: macOS & iOS Smoke
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+
+    steps:
+      - name: Verify Xcode toolchain
+        run: |
+          test -d "$DEVELOPER_DIR" || { echo "Missing DEVELOPER_DIR: $DEVELOPER_DIR" >&2; exit 1; }
+          xcodebuild -version
+          swift --version
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Compute Swift toolchain hash
+        id: toolchain
+        run: |
+          HASH=$(swift --version | shasum -a 256 | awk '{print $1}')
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore SwiftPM cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: spm-macos-15-xcode-16.4-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            spm-macos-15-xcode-16.4-${{ steps.toolchain.outputs.hash }}-
+            spm-macos-15-xcode-16.4-
+
+      - name: Build package and tests (macOS)
+        run: swift build --build-tests --disable-index-store
+
+      - name: Save SwiftPM cache
+        if: steps.cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ steps.cache-restore.outputs.cache-primary-key }}
+
+      - name: Run tests (macOS)
+        run: swift test --skip-build --parallel
 
       - name: CLI Smoke Check
         run: |
-          swift run jetsam-guard-cli doctor --json
-          swift run jetsam-guard-cli simulate --scenario multi-model-20 --json
-          swift run jetsam-guard-cli simulate --scenario jetsam --json
-          swift run jetsam-guard-cli simulate --scenario thermal-spike --json
-          swift run jetsam-guard-cli simulate --scenario token-overflow --json
+          swift run --skip-build jetsam-guard-cli doctor --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario multi-model-20 --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario jetsam --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario thermal-spike --json
+          swift run --skip-build jetsam-guard-cli simulate --scenario token-overflow --json
+
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild build-for-testing \
+            -scheme JetsamGuardAdapters \
+            -destination 'generic/platform=iOS Simulator' \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipMacroValidation \
+            -skipPackagePluginValidation
