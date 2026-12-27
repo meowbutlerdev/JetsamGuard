@@ -715,7 +715,7 @@ public actor ResourceWatchdog {
 
     /// Wraps an inference operation in a protected model lease.
     /// Guarantees lease release and deferred eviction execution even if `operation` throws.
-    public func withModelLease<T>(
+    public func withModelLease<T: Sendable>(
         _ handle: any ManagedModelHandle,
         at now: Date? = nil,
         isolation: isolated (any Actor)? = #isolation,
@@ -729,7 +729,7 @@ public actor ResourceWatchdog {
     /// Wraps an inference operation in a protected model lease with a cooperative early-stop `LeaseContext`.
     /// Check `context.shouldStopGenerating` in token-generation loops to stop gracefully on `.emergency`
     /// pressure (or `.critical` thermals), preserve partial output, and trigger immediate post-lease eviction.
-    public func withModelLease<T>(
+    public func withModelLease<T: Sendable>(
         _ handle: any ManagedModelHandle,
         at now: Date? = nil,
         isolation: isolated (any Actor)? = #isolation,
