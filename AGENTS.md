@@ -29,14 +29,14 @@ Run these commands to verify changes before finishing any task:
   5. Every `JetsamGuardError` exposes stable `code`, quantitative byte metrics, and concrete `remediation`. Extensible reason types (`RouteRejectionReason`, `LeaseStopReason`) use the Open Enum `struct` pattern.
 - **Branching & Releases:** `main` is the single long-lived branch (both latest development and release branch) and is protected. Always cut a short-lived branch from `main` (e.g., `feat/...`, `fix/...`) and merge via Pull Request after `verify` CI passes.
 - **Commits & Versioning:** Follow Conventional Commits. Versions and `CHANGELOG.md` are automated by Release Please (`.github/workflows/release-please.yml`) on `main` (SwiftPM tags omit `v`, e.g. `1.0.0`).
-- **Docs Links:** Always use absolute GitHub URLs (`https://github.com/meowbutlerdev/JetsamGuard/...`) in public markdown docs so links do not break on external registries.
+- **Docs Links:** For links to files, sections, or images within this repository in public markdown docs, use absolute GitHub URLs (`https://github.com/meowbutlerdev/JetsamGuard/...`) instead of relative paths so they do not break on external registries. External third-party URLs (e.g., Swift Package Index, official docs) should keep their own direct URLs.
 
 ## Boundaries
 - **Always:**
   - Create a dedicated branch from up-to-date `main` before making edits; keep `main` always releasable.
   - Run `swift build` and `swift test` (0 warnings, 100% pass) before concluding.
   - Keep changes scoped to the requested task; read sibling modules before introducing new patterns.
-  - Keep `skills/jetsam-guard/SKILL.md` in sync whenever public APIs, CLI flags, or breaking behaviors change.
+  - Keep `README.md`, all localized README variants (`README.*.md`, if present), and `skills/jetsam-guard/SKILL.md` in sync whenever public APIs, CLI flags, or breaking behaviors change.
 - **Ask First:**
   - Adding external package dependencies or changing `Package.swift` platform minimums.
   - Modifying public API signatures, Open Enum encoding formats, or CI/CD workflows.

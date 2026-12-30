@@ -41,5 +41,5 @@
 - [ ] PR is focused on a single, well-scoped change.
 - [ ] `JetsamGuardCore` remains zero-dependency (`import Foundation` only).
 - [ ] All tests and build checks pass locally with 0 Swift 6 warnings.
-- [ ] Public docs ([README.md](https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.md), examples, or `skills/jetsam-guard/SKILL.md`) are updated if public behavior changed.
+- [ ] Public docs ([README.md](https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.md), localized `README.*.md` if present, examples, or `skills/jetsam-guard/SKILL.md`) are updated if public behavior changed.
 - [ ] I did **not** manually edit version numbers or `CHANGELOG.md` (handled by Release Please).
