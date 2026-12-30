@@ -15,6 +15,7 @@
   <p>
     <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.ko.md#빠른-시작">빠른 시작</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.ko.md#사용법">사용법</a> ·
+    <a href="https://swiftpackageindex.com/meowbutlerdev/JetsamGuard/documentation">Documentation</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/issues">Issues</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/CHANGELOG.md">Changelog</a>
   </p>
