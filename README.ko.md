@@ -13,15 +13,16 @@
   </p>
 
   <p>
-    <a href="#빠른-시작">빠른 시작</a> ·
-    <a href="#사용법">사용법</a> ·
+    <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.ko.md#빠른-시작">빠른 시작</a> ·
+    <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.ko.md#사용법">사용법</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/issues">Issues</a> ·
-    <a href="https://github.com/meowbutlerdev/JetsamGuard/releases">Changelog</a>
+    <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/CHANGELOG.md">Changelog</a>
   </p>
 
   <p>
-    <a href="README.md">English</a> · <strong>한국어</strong>
+    <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.md">English</a> · <strong>한국어</strong>
   </p>
+
 
 </div>
 

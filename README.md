@@ -16,11 +16,11 @@
     <a href="https://github.com/meowbutlerdev/JetsamGuard#quick-start">Quick Start</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard#usage">Usage</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/issues">Issues</a> ·
-    <a href="https://github.com/meowbutlerdev/JetsamGuard/releases">Changelog</a>
+    <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/CHANGELOG.md">Changelog</a>
   </p>
 
-  <p>
-    <strong>English</strong> · <a href="README.ko.md">한국어</a>
+   <p>
+    <strong>English</strong> · <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/README.ko.md">한국어</a>
   </p>
 
 </div>
