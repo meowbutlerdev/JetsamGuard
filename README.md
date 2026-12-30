@@ -7,6 +7,8 @@
   <p>
     <a href="https://github.com/meowbutlerdev/JetsamGuard/releases"><img src="https://img.shields.io/github/v/release/meowbutlerdev/JetsamGuard?style=flat" alt="Release" /></a>
     <a href="https://github.com/meowbutlerdev/JetsamGuard/actions"><img src="https://img.shields.io/github/actions/workflow/status/meowbutlerdev/JetsamGuard/ci.yml?style=flat" alt="Build Status" /></a>
+    <a href="https://swiftpackageindex.com/meowbutlerdev/JetsamGuard"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fmeowbutlerdev%2FJetsamGuard%2Fbadge%3Ftype%3Dswift-versions" alt="Swift Versions" /></a>
+    <a href="https://swiftpackageindex.com/meowbutlerdev/JetsamGuard"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fmeowbutlerdev%2FJetsamGuard%2Fbadge%3Ftype%3Dplatforms" alt="Platforms" /></a>
     <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/LICENSE"><img src="https://img.shields.io/github/license/meowbutlerdev/JetsamGuard?style=flat" alt="License" /></a>
   </p>
 
@@ -15,6 +17,10 @@
     <a href="https://github.com/meowbutlerdev/JetsamGuard#usage">Usage</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/issues">Issues</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/releases">Changelog</a>
+  </p>
+
+  <p>
+    <strong>English</strong> · <a href="README.ko.md">한국어</a>
   </p>
 
 </div>
@@ -38,11 +44,11 @@ Verified on a physical **iPhone 14 Pro** (6 GB physical RAM / `5.53 GiB` reporte
 
 Single uninterrupted session (`7.7s` total) loading **Qwen 2.5 0.5B → Llama 3.2 1B → Gemma 3 1B QAT** sequentially:
 
-| Step | Model (4-bit MLX) | `phys_footprint` | `MLX activeMemory` | `MLX cacheMemory` | Resident Models |
-| --- | --- | --- | --- | --- | --- |
-| 1/3 | `Qwen2.5-0.5B-Instruct-4bit` | `378.0 MiB` | `268.1 MiB` | `6.7 MiB` | 1 (`550.0 MiB`) |
-| 2/3 | `Llama-3.2-1B-Instruct-4bit` | `1.07 GiB` | `931.2 MiB` | `11.6 MiB` | 2 (`1.46 GiB`) |
-| 3/3 | `gemma-3-1b-it-qat-4bit` | `899.6 MiB` (`852.3 MiB` settled) | `701.8 MiB` | `16.1 MiB` | 1 (`900.0 MiB`) |
+| Step | Model (4-bit MLX)            | `phys_footprint`                  | `MLX activeMemory` | `MLX cacheMemory` | Resident Models |
+| ---- | ---------------------------- | --------------------------------- | ------------------ | ----------------- | --------------- |
+| 1/3  | `Qwen2.5-0.5B-Instruct-4bit` | `378.0 MiB`                       | `268.1 MiB`        | `6.7 MiB`         | 1 (`550.0 MiB`) |
+| 2/3  | `Llama-3.2-1B-Instruct-4bit` | `1.07 GiB`                        | `931.2 MiB`        | `11.6 MiB`        | 2 (`1.46 GiB`)  |
+| 3/3  | `gemma-3-1b-it-qat-4bit`     | `899.6 MiB` (`852.3 MiB` settled) | `701.8 MiB`        | `16.1 MiB`        | 1 (`900.0 MiB`) |
 
 - Before loading Gemma 3 1B, `ensureBudget` automatically LRU-evicted Qwen + Llama and called `MLX.Memory.clearCache()`, reclaiming **`272.0 MiB`** of Metal cache buffers before allocating Gemma.
 - **Peak `phys_footprint`: `1.07 GiB`** (~35% of the ~3.00 GiB iOS Jetsam ceiling), `Pressure: nominal` throughout, **`2.17 GiB (72%)`** headroom remaining.
@@ -88,9 +94,11 @@ Add `JetsamGuard` to your `Package.swift` (or via Xcode → **Add Package Depend
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/meowbutlerdev/JetsamGuard.git", from: "1.0.0")
+    .package(url: "https://github.com/meowbutlerdev/JetsamGuard.git", from: "1.0.0") // x-release-please-version
 ]
 ```
+
+> **Note:** In SPM, `from: "1.0.0"` resolves to the latest compatible `1.x` release (`1.0.0 ..< 2.0.0`). The version above is automatically updated by `release-please` on each release.
 
 Then add `JetsamGuardCore` and `JetsamGuardAdapters` to your target dependencies.
 

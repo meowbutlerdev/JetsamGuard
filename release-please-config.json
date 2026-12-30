@@ -6,7 +6,11 @@
   "pull-request-title-pattern": "chore(release): ${version}",
   "packages": {
     ".": {
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "README.md",
+        "README.ko.md"
+      ]
     }
   },
   "changelog-sections": [
