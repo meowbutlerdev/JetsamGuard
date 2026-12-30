@@ -19,14 +19,14 @@ Pressure levels (``PressureLevel/nominal`` → ``PressureLevel/elevated`` → ``
 ``ModelResidencyRegistry`` tracks resident models against `maxResidentModelBytes` and reconciles measured footprint changes.
 
 - Before loading a new model, idle models are evicted in LRU order to make room.
-- Models with active leases (`withModelLease`) are never forcibly destroyed mid-inference; instead, they are marked for deferred eviction and unloaded immediately when their final lease exits.
-- During `.emergency` pressure or `.critical` thermals, ``LeaseContext`` signals cooperative early-stop via `shouldStopGenerating` and `stopSignal`.
+- Models with active leases (`withModelLease`) are never forcibly destroyed mid-inference. During `.critical` or `.emergency` memory pressure, active models are marked for deferred eviction and unloaded immediately when their final lease exits; by contrast, background cleanup evicts only idle models and leaves active models unmarked so they remain resident on release.
+- During `.emergency` pressure—or during `.critical` thermals when `rejectLocalMLXOnThermalCritical` is enabled (default `true`)—``LeaseContext`` signals cooperative early-stop via `shouldStopGenerating` and `stopSignal`.
 
 ## 3. Thermal and Lifecycle Governance
 
-- ``ThermalLevel/serious`` caps local concurrency to `1` and recommends quantized KV caching.
-- ``ThermalLevel/critical`` blocks new local MLX workloads and signals fallback routing.
-- Entering the background immediately unloads idle models and clears caches; idle models also auto-unload after `idleUnloadIntervalSeconds` (default `120s`).
+- By default, ``ThermalLevel/serious`` caps local concurrency to `1` (configurable via `JetsamGuardPolicy.maxConcurrentInferencesThermalSerious`) and recommends quantized KV caching.
+- By default, ``ThermalLevel/critical`` blocks new local MLX workloads, signals fallback routing, and requests cooperative early-stop on active leases (controlled by `JetsamGuardPolicy.rejectLocalMLXOnThermalCritical`, default `true`).
+- Entering the background immediately unloads idle models (when `unloadIdleModelsOnBackground` is enabled) and clears caches while leaving active leases unmarked; idle models also auto-unload after `idleUnloadIntervalSeconds` (default `120s`).
 
 ## 4. Deterministic Hybrid Fallback and Privacy Gate
 
@@ -34,4 +34,4 @@ Pressure levels (``PressureLevel/nominal`` → ``PressureLevel/elevated`` → ``
 
 ## 5. Self-Healing Errors and Structured Telemetry
 
-Every ``JetsamGuardError`` carries a stable machine-readable `code`, measured and limit byte counts when applicable, and actionable `remediation` guidance. All pressure, thermal, lease, eviction, and routing transitions stream as structured ``JetsamGuardEvent`` values over `watchdog.events`.
+Every ``JetsamGuardError`` carries a stable machine-readable `code`, measured and limit byte counts when applicable, and actionable `remediation` guidance. Pressure, thermal, eviction, fallback routing, cooperative lease early-stop, and deferred-eviction transitions stream as structured ``JetsamGuardEvent`` values over `watchdog.events` (normal lease acquisition and release update internal state without emitting events).

@@ -22,14 +22,17 @@ targets: [
         dependencies: [
             .product(name: "JetsamGuardCore", package: "JetsamGuard"),
             .product(name: "JetsamGuardAdapters", package: "JetsamGuard"),
+            // Add `MLX` from `mlx-swift` separately if you use the MLX bridge example below.
         ]
     )
 ]
 ```
 
+> Note: `JetsamGuardAdapters` intentionally does not depend on `mlx-swift`. To compile the `import MLX` bridge example below, add the `mlx-swift` package and link its `MLX` product to your target.
+
 ## Wire `ResourceWatchdog` with `mlx-swift`
 
-Create a `ClosureMLXMemoryController` from `JetsamGuardAdapters`, start monitoring with ``ResourceWatchdog``, and wrap local inference inside ``ResourceWatchdog/withModelLease(_:operation:)``:
+Create a `ClosureMLXMemoryController` from `JetsamGuardAdapters`, start monitoring with ``ResourceWatchdog``, and wrap local inference inside `withModelLease`:
 
 ```swift
 import MLX
@@ -65,4 +68,4 @@ let output = try await watchdog.withModelLease(localModelHandle) { context in
 
 ## Deterministic Hybrid Routing
 
-Use ``ResourceWatchdog/recommendRoute(for:candidates:)`` (backed by ``FallbackAdvisor``) to route requests safely across Apple `SystemLanguageModel`, local MLX models, and optional cloud fallback while respecting ``PrivacyClass/strictOnDevice`` and offline constraints. When escalating across backends, serialize conversation state with ``PortableTranscriptSnapshot``.
+Use ``ResourceWatchdog/recommendRoute(for:candidates:at:)`` (backed by ``FallbackAdvisor``) to route requests safely across Apple `SystemLanguageModel`, local MLX models, and optional cloud fallback while respecting ``PrivacyClass/strictOnDevice`` and offline constraints. When escalating across backends, serialize conversation state with ``PortableTranscriptSnapshot``.
