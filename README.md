@@ -15,6 +15,7 @@
   <p>
     <a href="https://github.com/meowbutlerdev/JetsamGuard#quick-start">Quick Start</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard#usage">Usage</a> ·
+    <a href="https://swiftpackageindex.com/meowbutlerdev/JetsamGuard/documentation">Documentation</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/issues">Issues</a> ·
     <a href="https://github.com/meowbutlerdev/JetsamGuard/blob/main/CHANGELOG.md">Changelog</a>
   </p>
