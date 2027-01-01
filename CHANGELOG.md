@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/meowbutlerdev/JetsamGuard/compare/1.0.0...1.1.0) (2027-01-01)
+
+
+### Added
+
+* **adapters:** add CrashSnapshotStore and MetricKitSurvivabilitySubscriber ([#12](https://github.com/meowbutlerdev/JetsamGuard/issues/12)) ([af70410](https://github.com/meowbutlerdev/JetsamGuard/commit/af704107f37e2dd86eb1a9947364eb4c52db8165))
+* **core:** add TranscriptTokenEstimator and sliding-window transcript trimming ([#10](https://github.com/meowbutlerdev/JetsamGuard/issues/10)) ([c3da9a5](https://github.com/meowbutlerdev/JetsamGuard/commit/c3da9a5a66dbc8e22d609f468955bd38dbf952fb))
+
 ## 1.0.0 (2026-12-27)
 
 
