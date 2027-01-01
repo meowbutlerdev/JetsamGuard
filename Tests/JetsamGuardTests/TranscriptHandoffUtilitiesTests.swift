@@ -171,4 +171,44 @@ struct TranscriptHandoffUtilitiesTests {
         )
         #expect(retryDecision.selectedRoute == .appleSystemModel(contextLimit: 4096))
     }
+
+    @Test("Decodable normalizes zero and negative config values without trapping or returning negative tokens")
+    func decodableNormalizesInvalidConfigValues() throws {
+        let json = """
+        {
+          "latinCharactersPerToken": 0,
+          "cjkCharactersPerToken": -1.0,
+          "perMessageOverheadTokens": -10,
+          "conversationOverheadTokens": -5
+        }
+        """
+        let decoded = try JSONDecoder().decode(TranscriptTokenEstimator.self, from: Data(json.utf8))
+
+        #expect(decoded.latinCharactersPerToken == 0.5)
+        #expect(decoded.cjkCharactersPerToken == 0.5)
+        #expect(decoded.perMessageOverheadTokens == 0)
+        #expect(decoded.conversationOverheadTokens == 0)
+        #expect(decoded.estimateTokens(for: "hello") == 10)
+
+        let messages = [
+            PortableTranscriptMessage(role: .user, content: "hello", timestamp: fixedDate),
+        ]
+        #expect(decoded.estimateTokens(for: messages) == 10)
+    }
+
+    @Test("Non-finite character ratios fall back to defaults instead of underestimating long prompts")
+    func nonFiniteRatiosFallBackToDefaults() {
+        let estimator = TranscriptTokenEstimator(
+            latinCharactersPerToken: .infinity,
+            cjkCharactersPerToken: .nan
+        )
+
+        #expect(estimator.latinCharactersPerToken == 4.0)
+        #expect(estimator.cjkCharactersPerToken == 1.5)
+
+        let longLatin = String(repeating: "a", count: 1_000)
+        let longKorean = String(repeating: "가", count: 150)
+        #expect(estimator.estimateTokens(for: longLatin) == 250)
+        #expect(estimator.estimateTokens(for: longKorean) == 100)
+    }
 }

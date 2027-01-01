@@ -23,10 +23,24 @@ public struct TranscriptTokenEstimator: Sendable, Codable, Equatable, Hashable {
         perMessageOverheadTokens: Int = 4,
         conversationOverheadTokens: Int = 2
     ) {
-        self.latinCharactersPerToken = max(0.5, latinCharactersPerToken)
-        self.cjkCharactersPerToken = max(0.5, cjkCharactersPerToken)
+        self.latinCharactersPerToken = Self.sanitizeCharactersPerToken(latinCharactersPerToken, defaultValue: 4.0)
+        self.cjkCharactersPerToken = Self.sanitizeCharactersPerToken(cjkCharactersPerToken, defaultValue: 1.5)
         self.perMessageOverheadTokens = max(0, perMessageOverheadTokens)
         self.conversationOverheadTokens = max(0, conversationOverheadTokens)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let latin = try container.decode(Double.self, forKey: .latinCharactersPerToken)
+        let cjk = try container.decode(Double.self, forKey: .cjkCharactersPerToken)
+        let perMessage = try container.decode(Int.self, forKey: .perMessageOverheadTokens)
+        let conversation = try container.decode(Int.self, forKey: .conversationOverheadTokens)
+        self.init(
+            latinCharactersPerToken: latin,
+            cjkCharactersPerToken: cjk,
+            perMessageOverheadTokens: perMessage,
+            conversationOverheadTokens: conversation
+        )
     }
 
     /// Estimates the token count of a raw text string, accounting for denser CJK/Hangul tokenization.
@@ -46,7 +60,16 @@ public struct TranscriptTokenEstimator: Sendable, Codable, Equatable, Hashable {
 
         let estimated = (Double(otherScalars) / latinCharactersPerToken)
             + (Double(cjkScalars) / cjkCharactersPerToken)
-        return max(1, Int(ceil(estimated)))
+        let ceiling = ceil(estimated)
+        guard ceiling.isFinite, ceiling < Double(Int.max) else {
+            return Int.max
+        }
+        return max(1, Int(ceiling))
+    }
+
+    private static func sanitizeCharactersPerToken(_ value: Double, defaultValue: Double) -> Double {
+        guard value.isFinite else { return defaultValue }
+        return max(0.5, value)
     }
 
     /// Estimates the token count of a single ``PortableTranscriptMessage`` including role framing overhead.
