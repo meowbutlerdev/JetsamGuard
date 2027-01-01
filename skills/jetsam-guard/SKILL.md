@@ -70,7 +70,7 @@ let output = try await watchdog.withModelLease(modelHandle) { context in
 ## Common Recipes
 - **Cooperative Early-Stop:** Poll `context.shouldStopGenerating` inside your token loop (or observe `context.stopSignal`) so `.emergency` pressure or `.critical` thermals stop generation cleanly and trigger immediate post-lease eviction.
 - **Error Handling:** Catch `JetsamGuardError` and inspect `error.code` (e.g., `JG_MEMORY_BUDGET_EXHAUSTED`, `JG_NO_ELIGIBLE_ROUTE`) and `error.remediation` for actionable recovery.
-- **Lossless Route Escalation:** Serialize chat history with `PortableTranscriptSnapshot` (`Sendable`, `Codable`) when escalating from `SystemLanguageModel` to local MLX or cloud fallback.
+- **Lossless Route Escalation:** Estimate mixed Latin/CJK prompt budgets with `TranscriptTokenEstimator` (or `InferenceRequestDescriptor.estimatingTokens(for:)`), serialize chat history with `PortableTranscriptSnapshot` (`Sendable`, `Codable`), and trim older turns via `snapshot.trimmed(toMaxTokens:)` while preserving system prompts when escalating across routes.
 
 ## Pitfalls & Anti-Patterns (Read Before Writing Code)
 - **Do NOT** unload a model while `activeLeaseCount > 0` — **Use** `withModelLease` so eviction is deferred until inference exits.

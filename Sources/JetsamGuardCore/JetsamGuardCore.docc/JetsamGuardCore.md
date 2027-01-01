@@ -68,6 +68,8 @@ let output = try await watchdog.withModelLease(localModelHandle) { context in
 - ``PrivacyClass``
 - ``PortableTranscriptSnapshot``
 - ``PortableTranscriptMessage``
+- ``TranscriptTokenEstimator``
+- ``TranscriptTrimmingResult``
 
 ### Telemetry, Residency, and Errors
 
