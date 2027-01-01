@@ -14,7 +14,7 @@ Add `JetsamGuard` to your `Package.swift` and link `JetsamGuardCore` (and `Jetsa
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/meowbutlerdev/JetsamGuard.git", from: "1.0.0")
+    .package(url: "https://github.com/meowbutlerdev/JetsamGuard.git", from: "1.0.0") // x-release-please-version
 ],
 targets: [
     .target(
@@ -68,4 +68,4 @@ let output = try await watchdog.withModelLease(localModelHandle) { context in
 
 ## Deterministic Hybrid Routing
 
-Use ``ResourceWatchdog/recommendRoute(for:candidates:at:)`` (backed by ``FallbackAdvisor``) to route requests safely across Apple `SystemLanguageModel`, local MLX models, and optional cloud fallback while respecting ``PrivacyClass/strictOnDevice`` and offline constraints. When escalating across backends, serialize conversation state with ``PortableTranscriptSnapshot``.
+Use ``ResourceWatchdog/recommendRoute(for:candidates:at:)`` (backed by ``FallbackAdvisor``) to route requests safely across Apple `SystemLanguageModel`, local MLX models, and optional cloud fallback while respecting ``PrivacyClass/strictOnDevice`` and offline constraints. Estimate mixed Latin/CJK prompt budgets with ``TranscriptTokenEstimator``, serialize conversation state with ``PortableTranscriptSnapshot``, and trim older turns via `trimmed(toMaxTokens:)` while preserving system prompts that fit within the budget (check ``TranscriptTrimmingResult/didTruncateSystemMessages`` before handing off).
