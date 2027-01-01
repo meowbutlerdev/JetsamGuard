@@ -371,6 +371,7 @@ public final class MetricKitSurvivabilitySubscriber: NSObject, @unchecked Sendab
 
 #if canImport(MetricKit) && (os(iOS) || os(macOS))
 extension MetricKitSurvivabilitySubscriber: MXMetricManagerSubscriber {
+    #if os(iOS)
     public func didReceive(_ payloads: [MXMetricPayload]) {
         let extracted = payloads.map { payload -> (Date, Date, UInt64?, UInt64?) in
             let peakBytes = payload.memoryMetrics.map {
@@ -393,6 +394,7 @@ extension MetricKitSurvivabilitySubscriber: MXMetricManagerSubscriber {
             }
         }
     }
+    #endif
 
     public func didReceive(_ payloads: [MXDiagnosticPayload]) {
         let extracted = payloads.map { payload -> (Date, Date, Int, [String]) in
