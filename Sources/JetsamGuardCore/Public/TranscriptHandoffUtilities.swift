@@ -195,7 +195,7 @@ public extension PortableTranscriptSnapshot {
             return TranscriptTrimmingResult(
                 snapshot: emptySnapshot,
                 droppedMessageCount: messages.count,
-                didTruncateSystemMessages: preserveSystemMessages && hadSystem
+                didTruncateSystemMessages: hadSystem
             )
         }
 
@@ -220,16 +220,15 @@ public extension PortableTranscriptSnapshot {
         let messageCosts = messages.map { estimator.estimateTokens(for: $0) }
         var keptIndices = Set<Int>()
         var usedTokens = estimator.conversationOverheadTokens
-        var didTruncateSystem = false
 
-        var nonSystemIndices: [Int] = []
+        var tailCandidateIndices: [Int] = []
         if preserveSystemMessages {
             var systemIndices: [Int] = []
             for (index, message) in messages.enumerated() {
                 if message.role == .system {
                     systemIndices.append(index)
                 } else {
-                    nonSystemIndices.append(index)
+                    tailCandidateIndices.append(index)
                 }
             }
 
@@ -239,32 +238,39 @@ public extension PortableTranscriptSnapshot {
                 if usedTokens + cost <= budget {
                     keptIndices.insert(index)
                     usedTokens += cost
-                } else {
-                    didTruncateSystem = true
                 }
             }
         } else {
-            nonSystemIndices = Array(messages.indices)
+            tailCandidateIndices = Array(messages.indices)
         }
 
         // Walk newest-to-oldest to fill the sliding window from the tail.
-        var keptTailCount = 0
-        for index in nonSystemIndices.reversed() {
+        // Only non-system messages count toward `minimumTailCount` and receive the minimum-tail exemption.
+        var keptNonSystemTailCount = 0
+        for index in tailCandidateIndices.reversed() {
+            let isSystem = messages[index].role == .system
             let cost = messageCosts[index]
             if usedTokens + cost <= budget {
                 keptIndices.insert(index)
                 usedTokens += cost
-                keptTailCount += 1
-            } else if keptTailCount < minTail {
+                if !isSystem {
+                    keptNonSystemTailCount += 1
+                }
+            } else if !isSystem && keptNonSystemTailCount < minTail {
                 keptIndices.insert(index)
                 usedTokens += cost
-                keptTailCount += 1
+                keptNonSystemTailCount += 1
+            } else if keptNonSystemTailCount < minTail {
+                continue
             } else {
                 break
             }
         }
 
         let retainedMessages = keptIndices.sorted().map { messages[$0] }
+        let didTruncateSystem = messages.enumerated().contains { index, message in
+            message.role == .system && !keptIndices.contains(index)
+        }
         let recomputedTokens = estimator.estimateTokens(for: retainedMessages)
         let trimmedSnapshot = PortableTranscriptSnapshot(
             schemaVersion: schemaVersion,

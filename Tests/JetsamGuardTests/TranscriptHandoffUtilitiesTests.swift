@@ -211,4 +211,55 @@ struct TranscriptHandoffUtilitiesTests {
         #expect(estimator.estimateTokens(for: longLatin) == 250)
         #expect(estimator.estimateTokens(for: longKorean) == 100)
     }
+
+    @Test("Counts only non-system messages toward minimumTailCount when preserveSystemMessages is false")
+    func countsOnlyNonSystemMessagesTowardProtectedTail() {
+        let longUser = String(repeating: "x", count: 400)
+        let snapshot = PortableTranscriptSnapshot.estimatingTokens(
+            conversationID: "conv-tail-non-system",
+            createdAt: fixedDate,
+            sourceRouteID: "apple_system_model",
+            messages: [
+                PortableTranscriptMessage(role: .user, content: longUser, timestamp: fixedDate),
+                PortableTranscriptMessage(role: .system, content: "x", timestamp: fixedDate),
+            ]
+        )
+
+        let result = snapshot.trimmed(
+            toMaxTokens: 10,
+            preserveSystemMessages: false,
+            preserveLatestMessages: 1
+        )
+
+        #expect(result.snapshot.messages.contains { $0.role == .user && $0.content == longUser })
+        #expect(!result.didTruncateSystemMessages)
+    }
+
+    @Test("Reports didTruncateSystemMessages when system messages are dropped with preserveSystemMessages false")
+    func reportsDroppedSystemMessagesWhenPreservationDisabled() {
+        let snapshot = PortableTranscriptSnapshot.estimatingTokens(
+            conversationID: "conv-dropped-system",
+            createdAt: fixedDate,
+            sourceRouteID: "apple_system_model",
+            messages: [
+                PortableTranscriptMessage(role: .system, content: String(repeating: "x", count: 400), timestamp: fixedDate),
+                PortableTranscriptMessage(role: .user, content: "x", timestamp: fixedDate),
+            ]
+        )
+
+        let trimmed = snapshot.trimmed(
+            toMaxTokens: 10,
+            preserveSystemMessages: false,
+            preserveLatestMessages: 1
+        )
+        #expect(trimmed.droppedMessageCount == 1)
+        #expect(trimmed.didTruncateSystemMessages)
+
+        let zeroTrimmed = snapshot.trimmed(
+            toMaxTokens: 0,
+            preserveSystemMessages: false
+        )
+        #expect(zeroTrimmed.droppedMessageCount == 2)
+        #expect(zeroTrimmed.didTruncateSystemMessages)
+    }
 }
