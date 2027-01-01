@@ -189,7 +189,7 @@ swift build
 swift test
 ```
 
-All **49 Swift Testing tests across 8 suites** pass in `< 0.1s` with **0 warnings** in Swift 6 mode.
+All **51 Swift Testing tests across 8 suites** pass in `< 0.1s` with **0 warnings** in Swift 6 mode.
 
 ---
 

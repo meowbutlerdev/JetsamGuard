@@ -190,7 +190,7 @@ swift build
 swift test
 ```
 
-**8개 스위트의 49개 Swift Testing 테스트**가 Swift 6 모드에서 **경고 0개**로 `< 0.1s` 만에 모두 통과합니다.
+**8개 스위트의 51개 Swift Testing 테스트**가 Swift 6 모드에서 **경고 0개**로 `< 0.1s` 만에 모두 통과합니다.
 
 ---
 

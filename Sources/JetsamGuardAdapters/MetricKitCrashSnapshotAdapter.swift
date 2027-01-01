@@ -105,9 +105,16 @@ public struct PreCrashSurvivabilitySnapshot: Sendable, Codable, Equatable {
 /// on the next app launch.
 public actor CrashSnapshotStore {
     public let fileURL: URL
+    public let previousSessionFileURL: URL
+    private var hasRotatedForCurrentSession = false
 
-    public init(fileURL: URL = CrashSnapshotStore.defaultFileURL()) {
+    public init(
+        fileURL: URL = CrashSnapshotStore.defaultFileURL(),
+        previousSessionFileURL: URL? = nil
+    ) {
         self.fileURL = fileURL
+        self.previousSessionFileURL = previousSessionFileURL
+            ?? Self.defaultPreviousSessionFileURL(for: fileURL)
     }
 
     /// Default snapshot location inside the app's caches directory (`JetsamGuard/last_survivability_snapshot.json`).
@@ -119,24 +126,47 @@ public actor CrashSnapshotStore {
             .appendingPathComponent("last_survivability_snapshot.json", isDirectory: false)
     }
 
-    /// Atomically writes `snapshot` to disk as ISO-8601 JSON.
+    /// Derives the sibling archive URL used to preserve the previous session's last snapshot across relaunches.
+    public static func defaultPreviousSessionFileURL(for currentFileURL: URL) -> URL {
+        currentFileURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("previous_survivability_snapshot.json", isDirectory: false)
+    }
+
+    /// Archives any pre-existing snapshot at `fileURL` into `previousSessionFileURL` at most once per store instance
+    /// so new-session writes never destroy the prior session's post-mortem Jetsam snapshot.
+    public func archivePreviousSessionIfNeeded() throws {
+        guard !hasRotatedForCurrentSession else { return }
+        hasRotatedForCurrentSession = true
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return
+        }
+        let directory = previousSessionFileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let previousData = try Data(contentsOf: fileURL)
+        try previousData.write(to: previousSessionFileURL, options: [.atomic])
+    }
+
+    /// Atomically writes `snapshot` to disk as ISO-8601 JSON, preserving any prior session snapshot first.
     public func save(_ snapshot: PreCrashSurvivabilitySnapshot) throws {
+        try archivePreviousSessionIfNeeded()
         let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try snapshot.encodedJSON(prettyPrinted: false)
         try data.write(to: fileURL, options: [.atomic])
     }
 
-    /// Loads the previously persisted snapshot if present, or returns `nil` if no file exists.
+    /// Loads the current session's persisted snapshot if present, or returns `nil` if no file exists.
     public func load() throws -> PreCrashSurvivabilitySnapshot? {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            return nil
-        }
-        let data = try Data(contentsOf: fileURL)
-        return try PreCrashSurvivabilitySnapshot.decodedJSON(from: data)
+        try loadSnapshot(at: fileURL)
     }
 
-    /// Removes the persisted snapshot file if present.
+    /// Loads the archived previous-session snapshot if present, or returns `nil` if none was archived.
+    public func loadPreviousSession() throws -> PreCrashSurvivabilitySnapshot? {
+        try loadSnapshot(at: previousSessionFileURL)
+    }
+
+    /// Removes the current session snapshot file if present.
     public func clear() throws {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             return
@@ -144,29 +174,40 @@ public actor CrashSnapshotStore {
         try FileManager.default.removeItem(at: fileURL)
     }
 
-    /// Captures the live state of `watchdog` and persists it atomically to `fileURL`.
+    /// Removes the archived previous-session snapshot file if present.
+    public func clearPreviousSession() throws {
+        guard FileManager.default.fileExists(atPath: previousSessionFileURL.path) else {
+            return
+        }
+        try FileManager.default.removeItem(at: previousSessionFileURL)
+    }
+
+    private func loadSnapshot(at url: URL) throws -> PreCrashSurvivabilitySnapshot? {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return nil
+        }
+        let data = try Data(contentsOf: url)
+        return try PreCrashSurvivabilitySnapshot.decodedJSON(from: data)
+    }
+
+    /// Captures the live state of `watchdog` atomically in a single actor turn and persists it to `fileURL`.
     @discardableResult
     public func capture(
         from watchdog: ResourceWatchdog,
         lastEvent: JetsamGuardEvent? = nil,
         at now: Date = Date()
     ) async throws -> PreCrashSurvivabilitySnapshot {
-        let pressure = await watchdog.currentPressureLevel
-        let thermal = await watchdog.currentThermalLevel
-        let isInBackground = await watchdog.isInBackground
-        let residentModelIDs = await watchdog.residentModelIDs
-        let totalResidentBytes = await watchdog.totalResidentModelBytes
-        let activeInferences = await watchdog.activeInferenceCount
-        let telemetry = await watchdog.lastSnapshot
+        let state = await watchdog.runtimeStateSnapshot()
+        let telemetry = state.lastTelemetrySnapshot
 
         let snapshot = PreCrashSurvivabilitySnapshot(
             capturedAt: now,
-            pressureLevel: pressure,
-            thermalLevel: thermal,
-            isInBackground: isInBackground,
-            residentModelIDs: residentModelIDs,
-            totalResidentModelBytes: totalResidentBytes,
-            activeInferenceCount: activeInferences,
+            pressureLevel: state.pressureLevel,
+            thermalLevel: state.thermalLevel,
+            isInBackground: state.isInBackground,
+            residentModelIDs: state.residentModelIDs,
+            totalResidentModelBytes: state.totalResidentModelBytes,
+            activeInferenceCount: state.activeInferenceCount,
             availableHeadroomBytes: telemetry?.availableHeadroomBytes,
             memoryFootprintBytes: telemetry?.memoryFootprintBytes,
             processMemoryLimitBytes: telemetry?.processMemoryLimitBytes,
@@ -176,8 +217,8 @@ public actor CrashSnapshotStore {
         return snapshot
     }
 
-    /// Starts a background task that persists updated snapshots whenever high-signal survivability
-    /// events occur on `watchdog.events`. Cancel the returned `Task` to detach.
+    /// Starts a background task that archives any prior-session snapshot and persists updated snapshots
+    /// whenever high-signal survivability events occur on `watchdog.events`. Cancel the returned `Task` to detach.
     @discardableResult
     public nonisolated func attach(
         to watchdog: ResourceWatchdog,
@@ -185,6 +226,7 @@ public actor CrashSnapshotStore {
     ) -> Task<Void, Never> {
         let stream = watchdog.events
         return Task { [self] in
+            try? await self.archivePreviousSessionIfNeeded()
             _ = try? await self.capture(from: watchdog)
             for await event in stream {
                 if Task.isCancelled { break }
@@ -307,13 +349,10 @@ public final class MetricKitSurvivabilitySubscriber: NSObject, @unchecked Sendab
     /// Registers this subscriber with `MXMetricManager.shared` on supported Apple platforms.
     public func start() {
         #if canImport(MetricKit) && (os(iOS) || os(macOS))
-        let shouldRegister: Bool = lock.withLock {
-            guard !isSubscribed else { return false }
-            isSubscribed = true
-            return true
-        }
-        if shouldRegister {
+        lock.withLock {
+            guard !isSubscribed else { return }
             MXMetricManager.shared.add(self)
+            isSubscribed = true
         }
         #endif
     }
@@ -321,19 +360,16 @@ public final class MetricKitSurvivabilitySubscriber: NSObject, @unchecked Sendab
     /// Unregisters this subscriber from `MXMetricManager.shared`.
     public func stop() {
         #if canImport(MetricKit) && (os(iOS) || os(macOS))
-        let shouldUnregister: Bool = lock.withLock {
-            guard isSubscribed else { return false }
-            isSubscribed = false
-            return true
-        }
-        if shouldUnregister {
+        lock.withLock {
+            guard isSubscribed else { return }
             MXMetricManager.shared.remove(self)
+            isSubscribed = false
         }
         #endif
     }
 
-    /// Builds a ``MetricKitDiagnosticReport`` correlated with the latest persisted snapshot
-    /// in ``CrashSnapshotStore`` and forwards it to `onReport`.
+    /// Builds a ``MetricKitDiagnosticReport`` correlated with the previous session's archived snapshot
+    /// (falling back to the current session snapshot if none was archived) and forwards it to `onReport`.
     @discardableResult
     public func deliverCorrelatedReport(
         payloadBeginDate: Date? = nil,
@@ -344,7 +380,13 @@ public final class MetricKitSurvivabilitySubscriber: NSObject, @unchecked Sendab
         crashSignalDescriptions: [String] = [],
         receivedAt: Date = Date()
     ) async -> MetricKitDiagnosticReport {
-        let snapshot = try? await store.load()
+        let previousSnapshot = try? await store.loadPreviousSession()
+        let snapshot: PreCrashSurvivabilitySnapshot?
+        if let previousSnapshot {
+            snapshot = previousSnapshot
+        } else {
+            snapshot = try? await store.load()
+        }
         let report = MetricKitDiagnosticReport(
             receivedAt: receivedAt,
             payloadBeginDate: payloadBeginDate,

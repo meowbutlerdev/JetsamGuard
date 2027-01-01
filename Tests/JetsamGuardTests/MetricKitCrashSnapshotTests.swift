@@ -163,4 +163,123 @@ struct MetricKitCrashSnapshotTests {
         let decodedReport = try decoder.decode(MetricKitDiagnosticReport.self, from: Data(reportJSON.utf8))
         #expect(decodedReport.crashDiagnosticCount == 0)
     }
+
+    @Test("Relaunch attach(to:) and new-session events preserve previous session emergency snapshot for MetricKit correlation")
+    func relaunchPreservesPreviousSessionSnapshotForMetricKitCorrelation() async throws {
+        let fileURL = makeTempSnapshotURL()
+        defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+
+        // Session 1: persist an emergency snapshot right before simulated Jetsam termination.
+        let session1Store = CrashSnapshotStore(fileURL: fileURL)
+        let previousEmergencySnapshot = PreCrashSurvivabilitySnapshot(
+            capturedAt: fixedDate,
+            pressureLevel: .emergency,
+            thermalLevel: .serious,
+            isInBackground: false,
+            residentModelIDs: ["llama-3.2-1b-4bit"],
+            totalResidentModelBytes: 1_100 * mib,
+            activeInferenceCount: 1,
+            availableHeadroomBytes: 96 * mib,
+            memoryFootprintBytes: 2_904 * mib,
+            processMemoryLimitBytes: 3 * gib,
+            lastEventSummary: "leaseStopRequested id=llama-3.2-1b-4bit"
+        )
+        try await session1Store.save(previousEmergencySnapshot)
+
+        // Session 2 (after relaunch): new store attaches to a fresh nominal watchdog and records new-session events.
+        let session2Store = CrashSnapshotStore(fileURL: fileURL)
+        let policy = JetsamGuardPolicy.recommended(for: .iOS, physicalMemoryBytes: 6 * gib)
+        let watchdog = ResourceWatchdog(
+            policy: policy,
+            memoryController: SimulatedMemoryController(),
+            telemetry: SimulatedTelemetryProvider(
+                initialSnapshot: SystemTelemetrySnapshot(
+                    timestamp: fixedDate.addingTimeInterval(120),
+                    physicalMemoryBytes: 6 * gib,
+                    availableHeadroomBytes: 2_700 * mib,
+                    memoryFootprintBytes: 300 * mib,
+                    processMemoryLimitBytes: 3 * gib,
+                    osPressureSignal: .normal,
+                    thermalLevel: .nominal,
+                    isInBackground: false
+                )
+            )
+        )
+
+        let attachTask = session2Store.attach(to: watchdog)
+        defer { attachTask.cancel() }
+
+        let newSessionModel = FakeManagedModel(modelID: "qwen2.5-0.5b-4bit", estimatedMemoryBytes: 550 * mib)
+        try await watchdog.withModelLease(newSessionModel, at: fixedDate.addingTimeInterval(125)) {}
+        try await Task.sleep(nanoseconds: 50_000_000)
+
+        // Current session file reflects session 2, while MetricKit correlation still receives session 1's emergency snapshot.
+        let currentSessionSnapshot = try await session2Store.load()
+        #expect(currentSessionSnapshot?.pressureLevel == .nominal)
+        #expect(currentSessionSnapshot?.residentModelIDs == ["qwen2.5-0.5b-4bit"])
+
+        let subscriber = MetricKitSurvivabilitySubscriber(store: session2Store) { _ in }
+        let report = await subscriber.deliverCorrelatedReport(
+            payloadBeginDate: fixedDate.addingTimeInterval(-3600),
+            payloadEndDate: fixedDate,
+            peakMemoryUsageBytes: 2_950 * mib,
+            crashDiagnosticCount: 1,
+            crashSignalDescriptions: ["signal=9 reason=jetsam_memory_limit"],
+            receivedAt: fixedDate.addingTimeInterval(130)
+        )
+
+        #expect(report.correlatedSnapshot == previousEmergencySnapshot)
+    }
+
+    @Test("Atomic watchdog snapshot capture maintains residency consistency under concurrent leases and pressure")
+    func atomicCaptureMaintainsConsistencyUnderConcurrency() async throws {
+        let fileURL = makeTempSnapshotURL()
+        defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+
+        let policy = JetsamGuardPolicy.recommended(for: .iOS, physicalMemoryBytes: 6 * gib)
+        let watchdog = ResourceWatchdog(
+            policy: policy,
+            memoryController: SimulatedMemoryController(),
+            telemetry: SimulatedTelemetryProvider(
+                initialSnapshot: SystemTelemetrySnapshot(
+                    timestamp: fixedDate,
+                    physicalMemoryBytes: 6 * gib,
+                    availableHeadroomBytes: 2_500 * mib,
+                    memoryFootprintBytes: 500 * mib,
+                    processMemoryLimitBytes: 3 * gib,
+                    osPressureSignal: .normal,
+                    thermalLevel: .nominal,
+                    isInBackground: false
+                )
+            )
+        )
+        let store = CrashSnapshotStore(fileURL: fileURL)
+
+        let modelA = FakeManagedModel(modelID: "model-a", estimatedMemoryBytes: 600 * mib)
+        let modelB = FakeManagedModel(modelID: "model-b", estimatedMemoryBytes: 600 * mib)
+
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                for step in 0..<15 {
+                    let handle = step.isMultiple(of: 2) ? modelA : modelB
+                    try? await watchdog.withModelLease(handle) {
+                        await Task.yield()
+                    }
+                    if step % 5 == 0 {
+                        await watchdog.handleMemoryWarning()
+                    }
+                }
+            }
+
+            group.addTask {
+                for _ in 0..<20 {
+                    if let snapshot = try? await store.capture(from: watchdog) {
+                        #expect(snapshot.residentModelIDs.isEmpty == (snapshot.totalResidentModelBytes == 0))
+                        #expect(snapshot.residentModelIDs.count == Set(snapshot.residentModelIDs).count)
+                    }
+                    await Task.yield()
+                }
+            }
+        }
+    }
 }
