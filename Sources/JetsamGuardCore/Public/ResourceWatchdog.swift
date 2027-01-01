@@ -53,6 +53,35 @@ private final class EventBroadcaster: @unchecked Sendable {
     }
 }
 
+/// Atomic point-in-time snapshot of `ResourceWatchdog` runtime state captured in a single actor turn.
+public struct WatchdogStateSnapshot: Sendable, Codable, Equatable {
+    public let pressureLevel: PressureLevel
+    public let thermalLevel: ThermalLevel
+    public let isInBackground: Bool
+    public let residentModelIDs: [String]
+    public let totalResidentModelBytes: UInt64
+    public let activeInferenceCount: Int
+    public let lastTelemetrySnapshot: SystemTelemetrySnapshot?
+
+    public init(
+        pressureLevel: PressureLevel,
+        thermalLevel: ThermalLevel,
+        isInBackground: Bool,
+        residentModelIDs: [String],
+        totalResidentModelBytes: UInt64,
+        activeInferenceCount: Int,
+        lastTelemetrySnapshot: SystemTelemetrySnapshot?
+    ) {
+        self.pressureLevel = pressureLevel
+        self.thermalLevel = thermalLevel
+        self.isInBackground = isInBackground
+        self.residentModelIDs = residentModelIDs
+        self.totalResidentModelBytes = totalResidentModelBytes
+        self.activeInferenceCount = max(0, activeInferenceCount)
+        self.lastTelemetrySnapshot = lastTelemetrySnapshot
+    }
+}
+
 /// Primary runtime survivability actor coordinating memory pressure defense, LRU model residency,
 /// active lease protection, thermal throttling, lifecycle cleanup, and telemetry emission.
 public actor ResourceWatchdog {
@@ -158,6 +187,19 @@ public actor ResourceWatchdog {
     /// Returns the effective memory footprint (measured if reconciled, otherwise estimated) for a resident model.
     public func residentFootprintBytes(for modelID: String) -> UInt64? {
         registry.effectiveFootprintBytes(for: modelID)
+    }
+
+    /// Captures all observable runtime state fields atomically within a single actor turn.
+    public func runtimeStateSnapshot() -> WatchdogStateSnapshot {
+        WatchdogStateSnapshot(
+            pressureLevel: hysteresis.currentLevel,
+            thermalLevel: _currentThermalLevel,
+            isInBackground: _isInBackground,
+            residentModelIDs: registry.residentModelIDs,
+            totalResidentModelBytes: registry.totalResidentBytes,
+            activeInferenceCount: _activeInferenceCount,
+            lastTelemetrySnapshot: _lastSnapshot
+        )
     }
 
     // MARK: - Monitoring Lifecycle

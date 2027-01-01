@@ -63,6 +63,7 @@ let output = try await watchdog.withModelLease(modelHandle) { context in
 | `watchdog.withModelLease(_:operation:)` | Protected inference lease | `@MainActor`-safe (`#isolation`); auto-evicts LRU idle models, reconciles measured footprint, provides `LeaseContext` |
 | `watchdog.recommendRoute(for:candidates:)` | Hybrid route selection | Escalates past `SystemLanguageModel` above `3,276` tokens; enforces `.strictOnDevice` / `requiresOffline` |
 | `OSLogEventSink().attach(to:)` | Console/Instruments logging | Streams `watchdog.events` to `os.Logger`; retain or cancel returned `Task` |
+| `CrashSnapshotStore` & `MetricKitSurvivabilitySubscriber` | Post-mortem Jetsam diagnostics | Atomically persists `PreCrashSurvivabilitySnapshot` on high-signal events and correlates `MetricKit` memory/crash reports |
 | `FoundationModelsBridge` | iOS 26+ SystemLanguageModel bridge | Conditional `#if canImport(FoundationModels)`; feeds live availability into `FallbackAdvisor` |
 | `swift run jetsam-guard-cli doctor --json` | Inspect host memory & budgets | Non-interactive; `--json` for machine-readable output (exit `0` on success) |
 | `swift run jetsam-guard-cli simulate --scenario <name> --json` | Deterministic survivability sim | Scenarios: `multi-model-20`, `jetsam`, `thermal-spike`, `token-overflow` |

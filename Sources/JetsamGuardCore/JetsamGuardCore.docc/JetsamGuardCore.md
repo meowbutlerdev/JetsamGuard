@@ -42,6 +42,7 @@ let output = try await watchdog.withModelLease(localModelHandle) { context in
 ### Runtime Watchdog and Leases
 
 - ``ResourceWatchdog``
+- ``WatchdogStateSnapshot``
 - ``ModelLeaseToken``
 - ``LeaseContext``
 - ``LeaseStopReason``

@@ -81,7 +81,7 @@
 | 타겟 / 예제 | 의존성 | 역할 |
 | --- | --- | --- |
 | `JetsamGuardCore` | **없음** | 4단계 압박 상태 머신, 히스테리시스, `ModelResidencyRegistry`(실측 상주량 보정 포함), `ResourceWatchdog`, 협력형 조기 중단 `LeaseContext`, `FallbackAdvisor`, `PortableTranscriptSnapshot` & `TranscriptTokenEstimator`, 구조화된 오류 및 `AsyncStream` 이벤트 |
-| `JetsamGuardAdapters` | `JetsamGuardCore` | `AppleSystemTelemetryProvider`, `ClosureMLXMemoryController`, `OSLogEventSink`, 조건부 `FoundationModelsBridge`(`#if canImport(FoundationModels)`) |
+| `JetsamGuardAdapters` | `JetsamGuardCore` | `AppleSystemTelemetryProvider`, `ClosureMLXMemoryController`, `OSLogEventSink`, `CrashSnapshotStore` 및 `MetricKitSurvivabilitySubscriber`, 조건부 `FoundationModelsBridge`(`#if canImport(FoundationModels)`) |
 | `JetsamGuardCLI` | `JetsamGuardCore`, `JetsamGuardAdapters` | `jetsam-guard-cli doctor [--json]` 및 `jetsam-guard-cli simulate --scenario ... [--json]` |
 | `Examples/JetsamGuardDemoApp` | 로컬 `JetsamGuard` | 실제 iOS 물리/Metal 버퍼 스트레스 테스트 및 5개 항목 자동 생존성 검증 앱 |
 | `Examples/JetsamGuardMLXApp` | 로컬 `JetsamGuard` + `mlx-swift-lm` 3.x | 실제 온디바이스 MLX LLM 추론(Qwen / Llama / Gemma), OS 메모리 경고 퇴출, 3개 모델 연속 전환 테스트 앱 |
@@ -190,7 +190,7 @@ swift build
 swift test
 ```
 
-**7개 스위트의 45개 Swift Testing 테스트**가 Swift 6 모드에서 **경고 0개**로 `< 0.1s` 만에 모두 통과합니다.
+**8개 스위트의 52개 Swift Testing 테스트**가 Swift 6 모드에서 **경고 0개**로 `< 0.1s` 만에 모두 통과합니다.
 
 ---
 
