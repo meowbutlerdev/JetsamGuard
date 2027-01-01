@@ -80,7 +80,7 @@ Because `mlx-swift` moves freed `MLXArray` buffers into `MLX.Memory.cacheMemory`
 | Target / Example | Dependencies | Responsibility |
 | --- | --- | --- |
 | `JetsamGuardCore` | **None** | 4-level pressure state machine, hysteresis, `ModelResidencyRegistry` (with measured residency reconciliation), `ResourceWatchdog`, cooperative early-stop `LeaseContext`, `FallbackAdvisor`, `PortableTranscriptSnapshot` & `TranscriptTokenEstimator`, structured errors & `AsyncStream` events |
-| `JetsamGuardAdapters` | `JetsamGuardCore` | `AppleSystemTelemetryProvider`, `ClosureMLXMemoryController`, `OSLogEventSink`, and conditional `FoundationModelsBridge` (`#if canImport(FoundationModels)`) |
+| `JetsamGuardAdapters` | `JetsamGuardCore` | `AppleSystemTelemetryProvider`, `ClosureMLXMemoryController`, `OSLogEventSink`, `CrashSnapshotStore` & `MetricKitSurvivabilitySubscriber`, and conditional `FoundationModelsBridge` (`#if canImport(FoundationModels)`) |
 | `JetsamGuardCLI` | `JetsamGuardCore`, `JetsamGuardAdapters` | `jetsam-guard-cli doctor [--json]` and `jetsam-guard-cli simulate --scenario ... [--json]` |
 | `Examples/JetsamGuardDemoApp` | Local `JetsamGuard` | Real iOS physical/Metal buffer stress & 5-check automated survivability suite |
 | `Examples/JetsamGuardMLXApp` | Local `JetsamGuard` + `mlx-swift-lm` 3.x | Real on-device MLX LLM inference (Qwen / Llama / Gemma), OS memory warning eviction, and 3-model sequential switch test |
@@ -189,7 +189,7 @@ swift build
 swift test
 ```
 
-All **45 Swift Testing tests across 7 suites** pass in `< 0.1s` with **0 warnings** in Swift 6 mode.
+All **49 Swift Testing tests across 8 suites** pass in `< 0.1s` with **0 warnings** in Swift 6 mode.
 
 ---
 

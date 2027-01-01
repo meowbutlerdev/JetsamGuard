@@ -27,3 +27,10 @@ Apple platform telemetry, MLX memory bridge, `os.Logger` event sink, and conditi
 - ``FoundationModelsBridge``
 - ``SystemModelAvailability``
 - ``OSLogEventSink``
+
+### Post-Mortem Snapshots and MetricKit Diagnostics
+
+- ``PreCrashSurvivabilitySnapshot``
+- ``CrashSnapshotStore``
+- ``MetricKitDiagnosticReport``
+- ``MetricKitSurvivabilitySubscriber``
