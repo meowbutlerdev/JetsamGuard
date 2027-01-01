@@ -137,14 +137,15 @@ public actor CrashSnapshotStore {
     /// so new-session writes never destroy the prior session's post-mortem Jetsam snapshot.
     public func archivePreviousSessionIfNeeded() throws {
         guard !hasRotatedForCurrentSession else { return }
-        hasRotatedForCurrentSession = true
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            hasRotatedForCurrentSession = true
             return
         }
         let directory = previousSessionFileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let previousData = try Data(contentsOf: fileURL)
         try previousData.write(to: previousSessionFileURL, options: [.atomic])
+        hasRotatedForCurrentSession = true
     }
 
     /// Atomically writes `snapshot` to disk as ISO-8601 JSON, preserving any prior session snapshot first.
@@ -233,7 +234,7 @@ public actor CrashSnapshotStore {
                 guard Self.shouldPersist(event: event, minimumPressureLevel: minimumPressureLevel) else {
                     continue
                 }
-                _ = try? await self.capture(from: watchdog, lastEvent: event, at: event.timestamp)
+                _ = try? await self.capture(from: watchdog, lastEvent: event)
             }
         }
     }
@@ -380,6 +381,7 @@ public final class MetricKitSurvivabilitySubscriber: NSObject, @unchecked Sendab
         crashSignalDescriptions: [String] = [],
         receivedAt: Date = Date()
     ) async -> MetricKitDiagnosticReport {
+        try? await store.archivePreviousSessionIfNeeded()
         let previousSnapshot = try? await store.loadPreviousSession()
         let snapshot: PreCrashSurvivabilitySnapshot?
         if let previousSnapshot {

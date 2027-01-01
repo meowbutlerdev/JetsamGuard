@@ -273,13 +273,58 @@ struct MetricKitCrashSnapshotTests {
 
             group.addTask {
                 for _ in 0..<20 {
-                    if let snapshot = try? await store.capture(from: watchdog) {
+                    do {
+                        let snapshot = try await store.capture(from: watchdog)
                         #expect(snapshot.residentModelIDs.isEmpty == (snapshot.totalResidentModelBytes == 0))
                         #expect(snapshot.residentModelIDs.count == Set(snapshot.residentModelIDs).count)
+                    } catch {
+                        Issue.record("Unexpected capture failure during concurrent test: \(error)")
                     }
                     await Task.yield()
                 }
             }
         }
+    }
+
+    @Test("Third-launch report delivery before attach rotates session B ahead of stale session A")
+    func thirdLaunchReportDeliveryBeforeAttachSelectsMostRecentPriorSession() async throws {
+        let fileURL = makeTempSnapshotURL()
+        defer { try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent()) }
+
+        // Session A archived in previous slot, Session B saved in current slot.
+        let sessionASnapshot = PreCrashSurvivabilitySnapshot(
+            capturedAt: fixedDate,
+            pressureLevel: .elevated,
+            thermalLevel: .nominal,
+            isInBackground: false,
+            residentModelIDs: ["model-session-a"],
+            totalResidentModelBytes: 500 * mib,
+            activeInferenceCount: 0
+        )
+        let sessionBSnapshot = PreCrashSurvivabilitySnapshot(
+            capturedAt: fixedDate.addingTimeInterval(600),
+            pressureLevel: .emergency,
+            thermalLevel: .critical,
+            isInBackground: false,
+            residentModelIDs: ["model-session-b"],
+            totalResidentModelBytes: 1_200 * mib,
+            activeInferenceCount: 1
+        )
+
+        let sessionAStore = CrashSnapshotStore(fileURL: fileURL)
+        try await sessionAStore.save(sessionASnapshot)
+
+        let sessionBStore = CrashSnapshotStore(fileURL: fileURL)
+        try await sessionBStore.save(sessionBSnapshot)
+
+        // Session C (third launch): MetricKit delivers report before attach(to:) runs.
+        let sessionCStore = CrashSnapshotStore(fileURL: fileURL)
+        let subscriber = MetricKitSurvivabilitySubscriber(store: sessionCStore) { _ in }
+        let report = await subscriber.deliverCorrelatedReport(
+            crashDiagnosticCount: 1,
+            receivedAt: fixedDate.addingTimeInterval(660)
+        )
+
+        #expect(report.correlatedSnapshot == sessionBSnapshot)
     }
 }
