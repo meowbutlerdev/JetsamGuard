@@ -5,14 +5,20 @@ on:
     branches:
       - main
     paths-ignore:
-      - '**.md'
+      - '*.md'
+      - '.agents/**'
+      - '.github/*.md'
+      - 'skills/**'
       - 'LICENSE'
       - '.gitignore'
   pull_request:
     branches:
       - main
     paths-ignore:
-      - '**.md'
+      - '*.md'
+      - '.agents/**'
+      - '.github/*.md'
+      - 'skills/**'
       - 'LICENSE'
       - '.gitignore'
 
@@ -134,6 +140,20 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -skipMacroValidation \
             -skipPackagePluginValidation
+
+      - name: Build DocC Documentation
+        run: |
+          for scheme in JetsamGuardCore JetsamGuardAdapters; do
+            echo "Building DocC archive for $scheme..."
+            xcodebuild docbuild \
+              -scheme "$scheme" \
+              -destination 'platform=macOS' \
+              OTHER_DOCC_FLAGS="--warnings-as-errors" \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              -skipMacroValidation \
+              -skipPackagePluginValidation
+          done
 
   verify:
     if: always()
