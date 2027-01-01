@@ -15,7 +15,7 @@ description: >
 - **Install (SwiftPM):**
 ```swift
 dependencies: [
-    .package(url: "https://github.com/meowbutlerdev/JetsamGuard.git", from: "1.0.0")
+    .package(url: "https://github.com/meowbutlerdev/JetsamGuard.git", from: "1.0.0") // x-release-please-version
 ],
 targets: [
     .target(name: "YourApp", dependencies: [

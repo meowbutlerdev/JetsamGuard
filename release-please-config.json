@@ -9,7 +9,9 @@
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         "README.md",
-        "README.ko.md"
+        "README.ko.md",
+        "Sources/JetsamGuardCore/JetsamGuardCore.docc/GettingStarted.md",
+        "skills/jetsam-guard/SKILL.md"
       ]
     }
   },
